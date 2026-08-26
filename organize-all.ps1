@@ -1,6 +1,9 @@
 # ==========================================
 # LeetCode DSA + SQL Organizer
+# + Automatic README Statistics
 # ==========================================
+
+$ErrorActionPreference = "Stop"
 
 Write-Host ""
 Write-Host "=========================================="
@@ -8,11 +11,9 @@ Write-Host "      LEETCODE SOLUTION ORGANIZER"
 Write-Host "=========================================="
 Write-Host ""
 
-# ------------------------------------------
-# DSA ORGANIZER
-# ------------------------------------------
-
-$repo = "DSA"
+# ==========================================
+# DSA PATTERNS
+# ==========================================
 
 $dsaPatterns = @{
     "1 Two Sum" = "Hashing"
@@ -78,27 +79,9 @@ $dsaPatterns = @{
     "977 Squares of a Sorted Array" = "Two-Pointers"
 }
 
-foreach ($problem in $dsaPatterns.Keys) {
-
-    $source = Join-Path $repo $problem
-    $destinationFolder = Join-Path $repo $dsaPatterns[$problem]
-
-    if (!(Test-Path $destinationFolder)) {
-        New-Item -ItemType Directory -Path $destinationFolder | Out-Null
-    }
-
-    if (Test-Path $source) {
-        Move-Item -Path $source -Destination $destinationFolder
-        Write-Host "[DSA] $problem -> $($dsaPatterns[$problem])"
-    }
-}
-
-
-# ------------------------------------------
-# SQL ORGANIZER
-# ------------------------------------------
-
-$base = "SQL"
+# ==========================================
+# SQL PATTERNS
+# ==========================================
 
 $sqlPatterns = @{
     "Basic-SQL" = @(
@@ -135,9 +118,41 @@ $sqlPatterns = @{
     )
 }
 
+# ==========================================
+# ORGANIZE DSA
+# ==========================================
+
+Write-Host "Organizing DSA..."
+
+foreach ($problem in $dsaPatterns.Keys) {
+
+    $pattern = $dsaPatterns[$problem]
+
+    $source = Join-Path "DSA" $problem
+    $destination = Join-Path "DSA" $pattern
+
+    if (!(Test-Path $destination)) {
+        New-Item -ItemType Directory -Path $destination | Out-Null
+    }
+
+    if (Test-Path $source) {
+
+        Move-Item -Path $source -Destination $destination
+
+        Write-Host "[DSA] $problem -> $pattern"
+    }
+}
+
+# ==========================================
+# ORGANIZE SQL
+# ==========================================
+
+Write-Host ""
+Write-Host "Organizing SQL..."
+
 foreach ($pattern in $sqlPatterns.Keys) {
 
-    $destination = Join-Path $base $pattern
+    $destination = Join-Path "SQL" $pattern
 
     if (!(Test-Path $destination)) {
         New-Item -ItemType Directory -Path $destination | Out-Null
@@ -145,29 +160,252 @@ foreach ($pattern in $sqlPatterns.Keys) {
 
     foreach ($id in $sqlPatterns[$pattern]) {
 
-        $folder = Get-ChildItem $base -Directory |
-                  Where-Object { $_.Name -match "^$id " }
+        $folders = Get-ChildItem "SQL" -Directory |
+            Where-Object {
+                $_.Name -match "^$id "
+            }
 
-        if ($folder) {
+        foreach ($folder in $folders) {
 
             $target = Join-Path $destination $folder.Name
 
             if (!(Test-Path $target)) {
-                Move-Item -Path $folder.FullName -Destination $destination
+
+                Move-Item `
+                    -Path $folder.FullName `
+                    -Destination $destination
+
                 Write-Host "[SQL] $($folder.Name) -> $pattern"
             }
         }
     }
 }
 
+# ==========================================
+# COUNT DSA
+# ==========================================
+
+$dsaCounts = @{}
+
+foreach ($pattern in ($dsaPatterns.Values | Sort-Object -Unique)) {
+
+    $folder = Join-Path "DSA" $pattern
+
+    if (Test-Path $folder) {
+
+        $dsaCounts[$pattern] = (
+            Get-ChildItem $folder -Directory -ErrorAction SilentlyContinue
+        ).Count
+    }
+    else {
+
+        $dsaCounts[$pattern] = 0
+    }
+}
+
+# ==========================================
+# COUNT SQL
+# ==========================================
+
+$sqlCounts = @{}
+
+foreach ($pattern in $sqlPatterns.Keys) {
+
+    $folder = Join-Path "SQL" $pattern
+
+    if (Test-Path $folder) {
+
+        $sqlCounts[$pattern] = (
+            Get-ChildItem $folder -Directory -ErrorAction SilentlyContinue
+        ).Count
+    }
+    else {
+
+        $sqlCounts[$pattern] = 0
+    }
+}
+
+# ==========================================
+# TOTALS
+# ==========================================
+
+$dsaTotal = (
+    Get-ChildItem "DSA" -Recurse -Filter "*.py" -File
+).Count
+
+$sqlTotal = (
+    Get-ChildItem "SQL" -Recurse -Filter "*.sql" -File
+).Count
+
+$total = $dsaTotal + $sqlTotal
+
+# ==========================================
+# README
+# ==========================================
+
+$readme = "README.md"
+
+if (!(Test-Path $readme)) {
+
+    Write-Host ""
+    Write-Host "README.md not found. Creating README..."
+
+    $initialReadme = @"
+# LeetCode Solutions 🚀
+
+My personal collection of LeetCode DSA and SQL solutions, organized by problem-solving patterns.
+
+## Progress
+
+### DSA
+
+**DSA: $dsaTotal Problems**
+
+<!-- DSA-STATS-START -->
+<!-- DSA-STATS-END -->
+
+### SQL
+
+**SQL: $sqlTotal Problems**
+
+<!-- SQL-STATS-START -->
+<!-- SQL-STATS-END -->
+
+### Total
+
+**Total: $total Problems**
+
+## Tools
+
+- Python
+- SQL
+- LeetCode
+- LeetHub
+- Git
+- GitHub
+- PowerShell
+"@
+
+    Set-Content -Path $readme -Value $initialReadme -Encoding UTF8
+}
+
+$content = Get-Content $readme -Raw
+
+# ==========================================
+# BUILD DSA TABLE
+# ==========================================
+
+$dsaTable = @"
+| DSA Pattern | Problems |
+|-------------|----------|
+"@
+
+foreach ($pattern in ($dsaCounts.Keys | Sort-Object)) {
+
+    $dsaTable += "| $pattern | $($dsaCounts[$pattern]) |`n"
+}
+
+# ==========================================
+# BUILD SQL TABLE
+# ==========================================
+
+$sqlTable = @"
+| SQL Pattern | Problems |
+|-------------|----------|
+"@
+
+foreach ($pattern in ($sqlCounts.Keys | Sort-Object)) {
+
+    $sqlTable += "| $pattern | $($sqlCounts[$pattern]) |`n"
+}
+
+# ==========================================
+# UPDATE TOTALS
+# ==========================================
+
+$content = $content -replace (
+    '(?m)^\*\*DSA:\*\* \d+ Problems$'
+), (
+    "**DSA:** $dsaTotal Problems"
+)
+
+$content = $content -replace (
+    '(?m)^\*\*SQL:\*\* \d+ Problems$'
+), (
+    "**SQL:** $sqlTotal Problems"
+)
+
+$content = $content -replace (
+    '(?m)^\*\*Total:\*\* \d+ Problems$'
+), (
+    "**Total:** $total Problems"
+)
+
+# ==========================================
+# UPDATE DSA TABLE
+# ==========================================
+
+$dsaRegex = '(?s)<!-- DSA-STATS-START -->.*?<!-- DSA-STATS-END -->'
+
+$dsaReplacement = @"
+<!-- DSA-STATS-START -->
+$dsaTable<!-- DSA-STATS-END -->
+"@
+
+$content = $content -replace $dsaRegex, $dsaReplacement
+
+# ==========================================
+# UPDATE SQL TABLE
+# ==========================================
+
+$sqlRegex = '(?s)<!-- SQL-STATS-START -->.*?<!-- SQL-STATS-END -->'
+
+$sqlReplacement = @"
+<!-- SQL-STATS-START -->
+$sqlTable<!-- SQL-STATS-END -->
+"@
+
+$content = $content -replace $sqlRegex, $sqlReplacement
+
+# ==========================================
+# SAVE README
+# ==========================================
+
+Set-Content -Path $readme -Value $content -Encoding UTF8
+
+# ==========================================
+# DISPLAY RESULTS
+# ==========================================
 
 Write-Host ""
 Write-Host "=========================================="
-Write-Host "       ORGANIZATION COMPLETE"
+Write-Host "           ORGANIZATION COMPLETE"
 Write-Host "=========================================="
 Write-Host ""
-Write-Host "Review the changes with:"
-Write-Host "git status"
+
+Write-Host "DSA Pattern Counts:"
+
+foreach ($pattern in ($dsaCounts.Keys | Sort-Object)) {
+    Write-Host "  $pattern : $($dsaCounts[$pattern])"
+}
+
+Write-Host ""
+Write-Host "SQL Pattern Counts:"
+
+foreach ($pattern in ($sqlCounts.Keys | Sort-Object)) {
+    Write-Host "  $pattern : $($sqlCounts[$pattern])"
+}
+
+Write-Host ""
+Write-Host "DSA Total  : $dsaTotal"
+Write-Host "SQL Total  : $sqlTotal"
+Write-Host "Grand Total: $total"
+
+Write-Host ""
+Write-Host "README.md updated."
 Write-Host ""
 Write-Host "Nothing has been committed or pushed."
+Write-Host ""
+Write-Host "Next command:"
+Write-Host "git status"
 Write-Host ""
